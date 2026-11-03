@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "AI 对话存档",
+  "version": "0.0.1",
+  "description": "免费、本地导出 AI 对话。支持 Markdown、Word、Excel、PDF、HTML、JSON、TXT 和长图。",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "AI 对话存档",
+    "default_icon": {
+      "16": "icons/16.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self' https: http: data: blob:; img-src 'self' data: blob:;"
+  }
+}

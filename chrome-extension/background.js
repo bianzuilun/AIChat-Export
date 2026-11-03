@@ -1,0 +1,1 @@
+chrome.runtime.onMessage.addListener((r,e,t)=>{if(!(r?.type!=="OPEN_EXPORTER"||!e.tab?.id))return chrome.tabs.create({url:chrome.runtime.getURL(`workspace.html?tab=${e.tab.id}`)}).then(()=>t({ok:!0})).catch(a=>t({error:a.message})),!0});
