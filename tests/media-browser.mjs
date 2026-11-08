@@ -35,7 +35,9 @@ try {
   const tabId=await worker.evaluate(async()=> (await chrome.tabs.query({url:'https://chatgpt.com/c/photos-one'}))[0].id);
   const page=await context.newPage();
   await page.addInitScript(()=>{if(!globalThis.chrome?.tabs)return;const create=chrome.tabs.create.bind(chrome.tabs);chrome.tabs.create=async options=>{if(!options.url?.startsWith('https:'))return create(options);const tab=await create({...options,url:'about:blank'});await new Promise(r=>setTimeout(r,200));await chrome.tabs.update(tab.id,{url:options.url});return tab;};});
-  await page.goto(`chrome-extension://${id}/workspace.html?tab=${tabId}`);await page.locator('#status').filter({hasText:'已读取 2 条消息'}).waitFor();
+  await page.goto(`chrome-extension://${id}/workspace.html?tab=${tabId}`);
+  await page.locator('#message-count').filter({hasText:'2 / 2'}).waitFor();
+  await page.locator('#status').waitFor({state:'hidden'});
   const takeDownload=async(format,target)=>{await page.locator('#format').selectOption(format);const wait=page.waitForEvent('download',{timeout:60000});await page.locator('#save').click();await (await wait).saveAs(target);return fs.readFile(target);};
   const fetchesBeforeTxt=fetches,txt=(await takeDownload('txt','artifacts/downloads/network-images.txt')).toString();
   assert(txt.includes(`[图片：image.png] (${uploadedUrl})`),'TXT preserves complete uploaded image link, including signed query');

@@ -65,7 +65,8 @@ try {
   scenario=scenarios.at(-1);await source.goto('https://chatgpt.com/c/export-complete');await source.locator('[data-ai-export-ui]').waitFor();
   const tab=await worker.evaluate(async url=>(await chrome.tabs.query({url}))[0].id,source.url()),page=await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/workspace.html?tab=${tab}`);
-  await page.locator('#status').filter({hasText:'已读取 2 条消息'}).waitFor();
+  await page.locator('#message-count').filter({hasText:'2 / 2'}).waitFor();
+  await page.locator('#status').waitFor({state:'hidden'});
   assert.deepEqual(await page.locator('#document .role-heading').allTextContents(),['1. 用户','2. AI']);
   await page.locator('#select-ai').click();assert.equal(await page.locator('#message-count').textContent(),'1 / 2');await page.locator('#select-all').click();
   await page.locator('#view-markdown').click();const preview=await page.locator('#markdown').textContent();assert(preview.includes('回答第一部分')&&preview.includes('回答第二部分'));
@@ -78,7 +79,9 @@ try {
     else if(format==='docx')text=strFromU8(unzipSync(bytes)['word/document.xml']);else text=bytes.toString();
     assert(text.includes('用户')&&text.includes('AI')&&text.includes('用户问题')&&text.includes('回答第一部分')&&text.includes('回答第二部分'),format+' contains both roles and full answer');
   }
-  await page.locator('#load-history').check();await page.locator('#refresh').click();await page.locator('#status').filter({hasText:'已读取 2 条消息'}).waitFor({timeout:70000});
+  await page.locator('#load-history').check();
+  const historyRead=page.locator('#status').filter({hasText:'正在'}).waitFor({timeout:70000}).then(()=>page.locator('#status').waitFor({state:'hidden'}));
+  await page.locator('#refresh').click();await historyRead;
   assert.equal(await page.locator('#message-count').textContent(),'2 / 2');
   const included=await scan({includeThinking:true});assert(included.data.messages[1].markdown.includes('不应默认导出的思考'));
   apiMode='ok';scenario={html:`<div data-content-search-turn-key="exchange">${currentUser('u1',`用户问题<img src="${uploadImage}" alt="上传照片">`)}${currentAI('a1','<div data-dil-render-failed role="alert">无法加载此回复</div>')}</div>`};
@@ -86,7 +89,9 @@ try {
   const recovered=await scan();assert(recovered.ok,recovered.error);assert.equal(recovered.data.method,'chatgpt-api');assert.deepEqual(recovered.data.messages.map(m=>m.role),['user','assistant']);
   assert(recovered.data.messages[1].markdown.includes('恢复的完整 AI 回答'));assert(recovered.data.messages[1].markdown.includes('```js'));assert(recovered.data.messages[0].markdown.includes(uploadImage),'DOM photos supplement recovered user text by message ID');
   assert(!JSON.stringify(recovered.data).includes('内部分析'));assert(!JSON.stringify(recovered.data).includes('其他分支'));assert(!JSON.stringify(recovered.data).includes('synthetic-private-token'));
-  await page.reload();await page.locator('#status').filter({hasText:'已读取 2 条消息'}).waitFor();
+  await page.reload();
+  await page.locator('#message-count').filter({hasText:'2 / 2'}).waitFor();
+  await page.locator('#status').waitFor({state:'hidden'});
   assert.deepEqual(await page.locator('#document .role-heading').allTextContents(),['1. 用户','2. AI']);
   await page.locator('#view-markdown').click();assert((await page.locator('#markdown').textContent()).includes('恢复的完整 AI 回答'));
   apiMode='denied';const partial=await scan();assert(partial.ok);assert.deepEqual(partial.data.messages.map(m=>m.role),['user']);assert(partial.data.warnings.some(w=>w.includes('可能不完整')));assert(!partial.data.messages.some(m=>m.markdown.includes('无法加载此回复')));

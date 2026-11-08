@@ -67,7 +67,9 @@ try {
   const worker=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker'),id=new URL(worker.url()).host;
   const source=await context.newPage();await source.goto('https://chat.deepseek.com/a/chat/s/'+session(1));await source.locator('[data-ai-export-ui]').waitFor();
   const tabId=await worker.evaluate(async()=> (await chrome.tabs.query({url:'https://chat.deepseek.com/*'}))[0].id);
-  const page=await context.newPage();await page.goto(`chrome-extension://${id}/workspace.html?tab=${tabId}`);await page.locator('#status').filter({hasText:'已读取 4 条消息'}).waitFor();
+  const page=await context.newPage();await page.goto(`chrome-extension://${id}/workspace.html?tab=${tabId}`);
+  await page.locator('#message-count').filter({hasText:'4 / 4'}).waitFor();
+  await page.locator('#status').waitFor({state:'hidden'});
   assert.equal(metadataReads,2,'Both stale signed paths and ID-only images refresh their metadata');
   const wrongType=await page.evaluate(async address=>(await fetch(address)).status,original(1).replace('ty=p','ty=r'));assert.equal(wrongType,400,'Mock server reproduces the real r/p incompatibility');
   invalidTypeReads=0;
@@ -85,9 +87,13 @@ try {
   const batchWait=page.waitForEvent('download',{timeout:60000});await page.locator('#batch-export').click();await (await batchWait).saveAs('artifacts/downloads/deepseek-upload-batch.zip');
   const batch=unzipSync(await fs.readFile('artifacts/downloads/deepseek-upload-batch.zip'));assert.equal(Object.keys(batch).filter(name=>name.endsWith('.md')).length,2);assert.equal(Object.keys(batch).filter(name=>name.includes('/images/')).length,4);assert(!batch['图片保存失败清单.json']);
   for(const [name,bytes] of Object.entries(batch).filter(([name])=>name.includes('/images/')))assert(Buffer.from(bytes).equals(originalBytes(name.endsWith('001.webp')?1:2)));
-  await page.locator('#batch-close').click();metadataFails=true;await page.locator('#refresh').click();await page.locator('#status').filter({hasText:'已读取 4 条消息'}).waitFor();
+  await page.locator('#batch-close').click();metadataFails=true;
+  const missingRead=page.locator('#status').filter({hasText:'正在'}).waitFor().then(()=>page.locator('#status').waitFor({state:'hidden'}));
+  await page.locator('#refresh').click();await missingRead;
   const missing=unzipSync(await takeDownload('md','missing-signature.zip')),report=JSON.parse(strFromU8(missing['图片保存失败清单.json']));assert.equal(report.length,1);assert.equal(report[0].filename,'second.png');assert.equal(report[0].url,'');assert(!strFromU8(missing[Object.keys(missing).find(name=>name.endsWith('.md'))]).includes('undefined'));
-  metadataFails=false;await page.locator('#refresh').click();await page.locator('#status').filter({hasText:'已读取 4 条消息'}).waitFor();originalFails=true;
+  metadataFails=false;
+  const expiredRead=page.locator('#status').filter({hasText:'正在'}).waitFor().then(()=>page.locator('#status').waitFor({state:'hidden'}));
+  await page.locator('#refresh').click();await expiredRead;originalFails=true;
   const expired=unzipSync(await takeDownload('md','expired-signature.zip')),expiredReport=JSON.parse(strFromU8(expired['图片保存失败清单.json']));assert.equal(expiredReport.length,1);assert(expiredReport[0].error.includes('403'));assert.equal(expiredReport[0].url,original(1));
   const stored=await worker.evaluate(()=>chrome.storage.local.get(null));assert(!JSON.stringify(stored).includes('fixture-token'));assert.equal(unexpected.length,0);assert.equal(errors.length,0,errors.join('\n'));assert.equal(invalidTypeReads,0,'Image exports must never request the unsupported r type');
   await fs.writeFile('artifacts/deepseek-images-results.json',JSON.stringify({fixtureOnly:true,imageTypeP:true,typeRRejected400:true,signatureEncodingPreserved:true,signedPath:true,metadataRefresh:true,noUndefinedRequests:true,providedImageBytesPreserved:true,webpSavedLocally:true,wordWebpConversion:true,noDuplicateThumbnails:true,txtLinks:true,htmlAndWordPhotos:true,pdf:true,batchUnopenedHistoryPhotos:true,missingSignatureReported:true,expiredSignatureReported:true,noBearerToFileHost:true},null,2));

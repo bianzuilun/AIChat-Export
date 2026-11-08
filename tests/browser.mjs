@@ -79,7 +79,8 @@ try {
     if(index===1) {
       const tab=await worker.evaluate(async url=>(await chrome.tabs.query({url}))[0].id,url),preview=await context.newPage();
       await preview.goto(`chrome-extension://${extensionId}/workspace.html?tab=${tab}`);
-      await preview.locator('#status').filter({hasText:'已读取 5 条消息'}).waitFor();
+      await preview.locator('#message-count').filter({hasText:'5 / 5'}).waitFor();
+      await preview.locator('#status').waitFor({state:'hidden'});
       await preview.locator('#document .role-heading').first().waitFor();
       assert.deepEqual(await preview.locator('#document .role-heading').allTextContents(),['1. 用户','2. AI','3. 用户','4. AI','5. AI']);
       assert.deepEqual(await preview.locator('.message-role span:first-child').allTextContents(),['用户','AI','用户','AI','AI']);
@@ -112,7 +113,8 @@ try {
     };
   });
   await page.goto(`chrome-extension://${extensionId}/workspace.html?tab=${tabId}`);
-  await page.locator('#status').filter({hasText:'已读取 2 条消息'}).waitFor();
+  await page.locator('#message-count').filter({hasText:'2 / 2'}).waitFor();
+  await page.locator('#status').waitFor({state:'hidden'});
   await page.locator('.diagram-rendered').waitFor({timeout:30000});
   assert.equal(await page.locator('.katex').count(),2);
   await page.screenshot({path:'artifacts/workspace.png',fullPage:true});
@@ -140,9 +142,13 @@ try {
   }
   await page.locator('#select-ai').click();assert.equal(await page.locator('#message-count').textContent(),'1 / 2');
   await page.locator('#select-all').click();
-  await page.locator('#include-thinking').check();await page.locator('#refresh').click();await page.locator('#status').filter({hasText:'已读取 2 条消息'}).waitFor();
+  await page.locator('#include-thinking').check();
+  const thinkingRead=page.locator('#status').filter({hasText:'正在'}).waitFor().then(()=>page.locator('#status').waitFor({state:'hidden'}));
+  await page.locator('#refresh').click();await thinkingRead;
   await page.locator('#view-markdown').click();assert((await page.locator('#markdown').textContent()).includes('已展开的思考内容'));
-  await page.locator('#load-history').check();await page.locator('#refresh').click();await page.locator('#status').filter({hasText:'已读取 2 条消息'}).waitFor({timeout:70000});
+  await page.locator('#load-history').check();
+  const historyRead=page.locator('#status').filter({hasText:'正在'}).waitFor({timeout:70000}).then(()=>page.locator('#status').waitFor({state:'hidden'}));
+  await page.locator('#refresh').click();await historyRead;
   await page.locator('#view-document').click();
   await page.locator('#format').selectOption('pdf');const pdfDownload=page.waitForEvent('download',{timeout:60000});await page.locator('#save').click();await (await pdfDownload).saveAs('artifacts/downloads/sample.pdf');
   assert.equal((await fs.readFile('artifacts/downloads/sample.pdf')).subarray(0,5).toString(),'%PDF-');

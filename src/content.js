@@ -194,7 +194,7 @@ if (!globalThis.__aiExportLocal) {
     host.setAttribute('data-ai-export-ui','');
     host.style.cssText='position:fixed;bottom:24px;right:24px;z-index:2147483000;';
     const shadow=host.attachShadow({mode:'open'});
-    shadow.innerHTML='<style>button{font:600 13px "Microsoft YaHei",sans-serif;color:#154bd8;background:white;border:1px solid #b9cbf3;border-radius:10px;padding:10px 15px;cursor:pointer;box-shadow:0 3px 12px #154bd81a}button:hover{background:#edf3ff}button:focus-visible{outline:3px solid #799ff7}</style><button type="button" title="打开 AI 对话存档">↓ 导出对话</button>';
+    shadow.innerHTML='<style>button{font:600 13px "Microsoft YaHei",sans-serif;color:#154bd8;background:white;border:1px solid #b9cbf3;border-radius:10px;padding:10px 15px;cursor:pointer;box-shadow:0 3px 12px #154bd81a}button:hover{background:#edf3ff}button:focus-visible{outline:3px solid #799ff7}</style><button type="button" title="打开 AI 对话存档">导出对话</button>';
     shadow.querySelector('button').addEventListener('click',()=>chrome.runtime.sendMessage({type:'OPEN_EXPORTER'}).catch(()=>{shadow.querySelector('button').textContent='请刷新页面后重试';}));
     document.documentElement.append(host);
   }

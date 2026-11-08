@@ -11,7 +11,7 @@ let conversation=null,selected=new Set(),busy=false,sessions=[],batchRunning=fal
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const settings=()=>({metadata:$('#metadata').checked,roles:$('#roles').checked,loadHistory:$('#load-history').checked,includeThinking:$('#include-thinking').checked});
 const chosen=()=>conversation ? {...conversation,title:$('#title').value.trim()||conversation.title,messages:conversation.messages.filter((_,i)=>selected.has(i))} : null;
-const status=(text,error=false)=>{$('#status').textContent=text;$('#status').classList.toggle('error',error);};
+const status=(text,error=false)=>{const el=$('#status');el.textContent=text;el.classList.toggle('error',error);el.hidden=!text;};
 function fillFormats(element,batch=false) {for(const format of formats.filter(f=>!batch||f.id!=='png')){const option=document.createElement('option');option.value=format.id;option.textContent=`${format.label} (.${format.extension})`;element.append(option);}}
 fillFormats($('#format'));fillFormats($('#batch-format'),true);
 async function saveSettings() {try{await chrome.storage.local.set({options:settings(),format:$('#format').value});}catch{}}
@@ -68,9 +68,9 @@ async function refresh() {
     for(const warning of conversation.warnings){const div=document.createElement('div');div.textContent=warning;$('#warnings').append(div);}
     $('#warnings').hidden=!conversation.warnings.length;
     discoverHistory=!conversation.messages.length;
-    status(discoverHistory?'当前页面没有打开对话，正在查找历史会话…':`已读取 ${conversation.messages.length} 条消息，可以选择并保存。`);
-    if(discoverHistory)$('#message-list').innerHTML='<p class="empty-message">当前没有打开对话。可以点击“批量会话”，直接从历史列表选择。</p>';
+    if(discoverHistory){$('#message-list').innerHTML='<p class="empty-message">当前没有打开对话。可以点击“批量会话”，直接从历史列表选择。</p>';status('当前页面没有打开对话，正在查找历史会话…');}
     await updatePreview();await saveSettings();
+    if(!discoverHistory&&!$('#status').classList.contains('error'))status('');
   }catch(error){status(error.message,true);}
   finally{busy=false;$('#refresh').disabled=false;$('#save').disabled=!selected.size;}
   if(discoverHistory)await openBatch();
