@@ -1,3 +1,4 @@
+import {uiText, currentLanguage} from './i18n.js';
 import {Marked} from 'marked';
 import katex from 'katex';
 import {escapeHtml,safeUrl,labels} from './markdown.js';
@@ -31,8 +32,8 @@ export function sanitizeHtml(html,documentObject=document) {
       const url=imageUrl(node.getAttribute('src'));
       if(/^data:image\//.test(url)){node.src=url;node.decoding='sync';}
       else {
-        const replacement=documentObject.createElement('a');replacement.textContent=`[图片：${node.getAttribute('alt')||'查看原图'}，导出时保存]`;
-        replacement.dataset.imageAlt=node.getAttribute('alt')||'图片';
+        const replacement=documentObject.createElement('a');replacement.textContent=uiText('imageOnExport', node.getAttribute('alt')||uiText('viewOriginal'));
+        replacement.dataset.imageAlt=node.getAttribute('alt')||uiText('image');
         if(/^https?:/.test(url)){replacement.href=url;replacement.target='_blank';replacement.rel='noopener noreferrer';replacement.dataset.imageUrl=url;}
         node.replaceWith(replacement);
       }
@@ -51,14 +52,14 @@ export async function renderDiagrams(container) {
     try {
       const {svg}=await mermaid.render(`ai-diagram-${Date.now()}-${index}`,node.textContent);
       const holder=document.createElement('div');holder.className='diagram-rendered';holder.innerHTML=svg;node.replaceWith(holder);
-    } catch {node.classList.add('diagram-error');node.setAttribute('title','流程图无法渲染，已保留源码。');}
+    } catch {node.classList.add('diagram-error');node.dataset.diagramLabel=uiText('diagramSource');node.setAttribute('title',uiText('diagramFailed'));}
   }
 }
 export async function renderConversation(container,conversation,options={}) {
   container.replaceChildren();
   const title=document.createElement('h1');title.textContent=conversation.title;container.append(title);
   if(options.metadata!==false) {
-    const meta=document.createElement('p');meta.className='document-meta';meta.textContent=`${conversation.platform} / ${conversation.messages.length} 条消息 / ${new Date(conversation.exportedAt).toLocaleString('zh-CN')}`;container.append(meta);
+    const meta=document.createElement('p');meta.className='document-meta';meta.textContent=uiText('previewMetadata', conversation.platform, conversation.messages.length, new Date(conversation.exportedAt).toLocaleString(currentLanguage()));container.append(meta);
   }
   for(const [index,message] of conversation.messages.entries()) {
     const section=document.createElement('section');section.className='document-message';
@@ -73,5 +74,5 @@ body{font:16px/1.8 "Microsoft YaHei","Segoe UI",sans-serif;color:#19243d;margin:
 h1{font-size:30px;line-height:1.4;margin:0 0 16px}h2{font-size:23px}h3{font-size:19px}h4{font-size:17px}
 .document-meta{color:#53617a;font-size:13px;border-bottom:1px solid #dce2ed;padding-bottom:18px}
 .role-heading{font-size:14px;color:#154bd8;border-bottom:1px solid #e2e8f2;padding-bottom:7px;margin:30px 0 18px}
-p{margin:12px 0}a{color:#154bd8}pre{white-space:pre-wrap;background:#f1f4f9;padding:16px;border-radius:6px;overflow:auto;font:13px/1.65 Consolas,monospace;break-inside:avoid}code{font-family:Consolas,monospace;background:#f1f4f9;padding:2px 4px}pre code{padding:0;background:none}blockquote{border-left:3px solid #a9bfed;margin:16px 0;padding:3px 18px;color:#53617a}table{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}td,th{border:1px solid #d7deeb;padding:8px 12px;text-align:left}th{background:#f1f4f9}img,svg{max-width:100%;height:auto}.diagram-rendered{padding:16px;text-align:center}.katex-display{overflow-x:auto;overflow-y:hidden;padding:10px 0}.diagram-error:before{content:"流程图源码";display:block;color:#8b4c14;margin-bottom:10px}@page{size:A4;margin:16mm}@media print{.document{max-width:none;padding:0}a{color:inherit}h1,h2,h3{break-after:avoid}tr{break-inside:avoid}thead{display:table-header-group}pre{break-inside:auto}}
+p{margin:12px 0}a{color:#154bd8}pre{white-space:pre-wrap;background:#f1f4f9;padding:16px;border-radius:6px;overflow:auto;font:13px/1.65 Consolas,monospace;break-inside:avoid}code{font-family:Consolas,monospace;background:#f1f4f9;padding:2px 4px}pre code{padding:0;background:none}blockquote{border-left:3px solid #a9bfed;margin:16px 0;padding:3px 18px;color:#53617a}table{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}td,th{border:1px solid #d7deeb;padding:8px 12px;text-align:left}th{background:#f1f4f9}img,svg{max-width:100%;height:auto}.diagram-rendered{padding:16px;text-align:center}.katex-display{overflow-x:auto;overflow-y:hidden;padding:10px 0}.diagram-error:before{content:attr(data-diagram-label);display:block;color:#8b4c14;margin-bottom:10px}@page{size:A4;margin:16mm}@media print{.document{max-width:none;padding:0}a{color:inherit}h1,h2,h3{break-after:avoid}tr{break-inside:avoid}thead{display:table-header-group}pre{break-inside:auto}}
 `;

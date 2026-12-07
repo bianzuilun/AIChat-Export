@@ -1,0 +1,8 @@
+{
+  "appName": {
+    "message": "KI-Unterhaltungsarchiv"
+  },
+  "description": {
+    "message": "KI-Unterhaltungen lokal als Markdown, Word, Excel, PDF, HTML, JSON, Text oder PNG speichern."
+  }
+}

@@ -1,10 +1,11 @@
+import {uiText} from './i18n.js';
 import {safeUrl} from './markdown.js';
 import {websiteTransport, messageRole, archive, firstText} from './site-reader.js';
 import {imageUrl} from './images.js';
 
 // Protocol compatibility values are documented in PROVENANCE.md.
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
-export function deepseekSession(address, title = 'DeepSeek 对话') {
+export function deepseekSession(address, title = uiText('deepseekTitle')) {
   try {
     const location = new URL(address), segments = location.pathname.split('/').filter(Boolean);
     const id = segments.at(-1), route = segments.slice(0,-1).join('/');
@@ -86,19 +87,19 @@ export function deepseekMessages(records, options = {}, baseUrl = 'https://chat.
       else if (['IMAGE','IMAGES','PICTURE'].includes(kind)) {
         for(const item of fragment.images??[fragment]) {
           const source=imageUrl(item.url??item.image_url??item.imageUrl??item.content?.url,baseUrl);
-          if(source)attachments.push(`![图片](<${source}>)`);
+          if(source)attachments.push(uiText('markdownImage', source));
         }
       }
     }
     for(const file of messageFiles(record)) {
-      const label=(firstText(file.file_name,file.fileName)||'附件').replace(/[\\\[\]]/g,character=>'\\'+character);
+      const label=(firstText(file.file_name,file.fileName)||uiText('attachment')).replace(/[\\\[\]]/g,character=>'\\'+character);
       const isImage=imageFile(file),source=deepseekFileUrl(file,baseUrl),url=isImage?source:safeUrl(source,baseUrl);
       // An empty image target produces an explicit export failure, never /undefined.
-      attachments.push(isImage?`![${label}](<${url}>)`:url?`[${label}](<${url}>)`:`[附件：${label}，网站未提供下载地址]`);
+      attachments.push(isImage?`![${label}](<${url}>)`:url?`[${label}](<${url}>)`:uiText('attachmentWithoutUrl', label));
     }
     const sections = [...attachments];
     const thought = firstText(reasoning.join(''),record.reasoning_content,record.thinking_content,record.thinking);
-    if (options.includeThinking && thought) sections.push('### 思考内容\n\n'+thought);
+    if (options.includeThinking && thought) sections.push(uiText('thinking')+thought);
     sections.push(firstText(answer.join(''),record.content));
     const markdown = sections.filter(Boolean).join('\n\n');
     if (!markdown) continue;
@@ -115,21 +116,21 @@ export function createDeepseekReader({url,storage,fetcher = fetch}) {
     'x-app-version':'20241129.1','x-client-version':'1.0.0-always'
   });
   async function data(route) {
-    if (!token) throw new Error('无法读取网站登录状态，请登录 DeepSeek 并刷新页面。');
+    if (!token) throw new Error(uiText('deepseekLogin'));
     const envelope = await send(route);
     for (const code of [envelope.code,envelope.data?.biz_code]) {
-      if (code != null && Number(code) !== 0) throw new Error('DeepSeek 拒绝读取历史，请刷新网站登录状态。');
+      if (code != null && Number(code) !== 0) throw new Error(uiText('deepseekDenied'));
     }
     return envelope.data?.biz_data ?? envelope.data ?? {};
   }
   async function list() {
     const found = new Map(), warnings = [];
-    if (!token) return {sessions:[],warnings:['未读取到 DeepSeek 登录状态，仅显示网页已加载的会话。']};
+    if (!token) return {sessions:[],warnings:[uiText('deepseekVisibleOnly')]};
     try {
       for (const pinned of [false,true]) {
         const visited = new Set(); let cursor;
         for (let page = 0; ; page++) {
-          if (page === 200) { warnings.push('列表达到读取上限，请核对是否完整。'); break; }
+          if (page === 200) { warnings.push(uiText('historyLimit')); break; }
           const query = new URLSearchParams({count:'100'});
           if (pinned) query.set('lte_cursor.pinned','true');
           if (cursor) query.set(pinned ? 'lte_cursor.value' : 'before_seq_id',cursor);
@@ -137,12 +138,12 @@ export function createDeepseekReader({url,storage,fetcher = fetch}) {
           const records = batch.chat_sessions ?? batch.sessions ?? batch.chat_session_list ?? [];
           for (const record of records) {
             const id = record.id ?? record.chat_session_id ?? record.session_id;
-            const session = deepseekSession(new URL(`/a/chat/s/${id}`,origin).href,firstText(record.title,record.name) || '未命名对话');
+            const session = deepseekSession(new URL(`/a/chat/s/${id}`,origin).href,firstText(record.title,record.name) || uiText('untitled'));
             if (session) found.set(session.id,session);
           }
           if (!records.length || !batch.has_more) break;
           const last = records.at(-1), next = String(last.seq_id ?? last.id ?? '');
-          if (!next || visited.has(next)) { warnings.push('网站返回重复分页游标，列表可能不完整。'); break; }
+          if (!next || visited.has(next)) { warnings.push(uiText('repeatedCursor')); break; }
           visited.add(next); cursor = next;
         }
       }
@@ -172,7 +173,7 @@ export function createDeepseekReader({url,storage,fetcher = fetch}) {
     };
     const enriched=records.map(record=>({...record,...(Array.isArray(record.files)?{files:record.files.map(enrich)}:{}),...(record.fragments?{fragments:record.fragments.map(fragment=>Array.isArray(fragment.files)?{...fragment,files:fragment.files.map(enrich)}:fragment)}:{})}));
     const messages = deepseekMessages(enriched,options,origin);
-    if (!messages.length) throw new Error('DeepSeek 未返回会话正文，不能将空文件标记为导出成功。');
+    if (!messages.length) throw new Error(uiText('deepseekEmpty'));
     session.title = firstText(body.chat_session?.title,body.session?.title,session.title);
     return archive(session,messages,'deepseek-api');
   }

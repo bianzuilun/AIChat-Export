@@ -1,0 +1,8 @@
+{
+  "appName": {
+    "message": "AI 對話存檔"
+  },
+  "description": {
+    "message": "將 AI 對話儲存至本機，支援 Markdown、Word、Excel、PDF、HTML、JSON、純文字及長圖。"
+  }
+}

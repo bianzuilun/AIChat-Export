@@ -394,7 +394,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ────────────────────────
 
-@img/sharp-win32-x64@0.34.5
+@img/sharp-darwin-arm64@0.34.5
 Apache License
 Version 2.0, January 2004
 http://www.apache.org/licenses/

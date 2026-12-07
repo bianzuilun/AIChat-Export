@@ -1,3 +1,4 @@
+import {uiText} from './i18n.js';
 import {websiteTransport,archive} from './site-reader.js';
 import {imageUrl} from './images.js';
 
@@ -13,22 +14,22 @@ function contentMarkdown(content,base,warnings) {
     if(part?.content_type==='text'&&typeof part.text==='string')return part.text;
     if(part?.content_type==='image_asset_pointer') {
       const url=imageUrl(part.url||part.asset_pointer,base);
-      if(url)return `![图片](<${url}>)`;
-      warnings.add('部分图片附件在会话数据中没有直接下载地址，已尝试从当前网页补充，请核对图片完整性。');
-      return '[图片附件：会话数据未提供可直接下载的地址]';
+      if(url)return uiText('markdownImage', url);
+      warnings.add(uiText('imageFallback'));
+      return uiText('imageWithoutUrl');
     }
-    warnings.add('部分非文本附件无法从会话数据转换，请核对附件完整性。');
+    warnings.add(uiText('attachmentWarning'));
     return '';
   }).join('\n\n').trim();
 }
 
 export function parseChatgptConversation(data,url) {
-  if(!data?.mapping||typeof data.mapping!=='object'||typeof data.current_node!=='string')throw new Error('ChatGPT 会话数据没有提供当前回答分支。');
+  if(!data?.mapping||typeof data.mapping!=='object'||typeof data.current_node!=='string')throw new Error(uiText('chatgptNoBranch'));
   const branch=[],seen=new Set();let cursor=data.current_node;
   while(cursor) {
-    if(seen.has(cursor)||!Object.hasOwn(data.mapping,cursor))throw new Error('ChatGPT 当前回答分支不完整，已停止读取。');
+    if(seen.has(cursor)||!Object.hasOwn(data.mapping,cursor))throw new Error(uiText('chatgptPartialBranch'));
     seen.add(cursor);const node=data.mapping[cursor];
-    if(!node||typeof node!=='object')throw new Error('ChatGPT 会话节点格式无效。');
+    if(!node||typeof node!=='object')throw new Error(uiText('chatgptInvalidNode'));
     branch.push({key:cursor,node});cursor=node.parent;
   }
   const messages=[],warnings=new Set();
@@ -41,7 +42,7 @@ export function parseChatgptConversation(data,url) {
     const id=typeof message.id==='string'&&message.id?message.id:key;
     messages.push({role,markdown,sourceKey:`${id}:${role}`,stableId:true});
   }
-  return archive({platform:'ChatGPT',platformId:'chatgpt',title:typeof data.title==='string'&&data.title.trim()?data.title.trim().slice(0,180):'ChatGPT 对话',url},messages,'chatgpt-api',[...warnings]);
+  return archive({platform:'ChatGPT',platformId:'chatgpt',title:typeof data.title==='string'&&data.title.trim()?data.title.trim().slice(0,180):uiText('chatgptTitle'),url},messages,'chatgpt-api',[...warnings]);
 }
 
 export function createChatgptReader({url,fetcher=globalThis.fetch.bind(globalThis)}={}) {
@@ -51,7 +52,7 @@ export function createChatgptReader({url,fetcher=globalThis.fetch.bind(globalThi
     if(!available)return null;
     const request=websiteTransport(address.origin,fetcher);
     const session=await request('/api/auth/session');
-    if(typeof session?.accessToken!=='string'||!session.accessToken.trim())throw new Error('ChatGPT 登录状态不可用，请在网页重新登录后重试。');
+    if(typeof session?.accessToken!=='string'||!session.accessToken.trim())throw new Error(uiText('chatgptLogin'));
     // The token lives only in this request closure and is sent solely to the source origin.
     const authenticated=websiteTransport(address.origin,fetcher,{authorization:'Bearer '+session.accessToken});
     const data=await authenticated('/backend-api/conversation/'+encodeURIComponent(match[1]));

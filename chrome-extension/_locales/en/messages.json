@@ -1,0 +1,8 @@
+{
+  "appName": {
+    "message": "AI Conversation Archive"
+  },
+  "description": {
+    "message": "Export AI conversations locally to Markdown, Word, Excel, PDF, HTML, JSON, plain text, or PNG."
+  }
+}

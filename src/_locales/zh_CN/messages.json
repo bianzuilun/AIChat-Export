@@ -1,0 +1,8 @@
+{
+  "appName": {
+    "message": "AI 对话存档"
+  },
+  "description": {
+    "message": "免费、本地导出 AI 对话。支持 Markdown、Word、Excel、PDF、HTML、JSON、TXT 和长图。"
+  }
+}

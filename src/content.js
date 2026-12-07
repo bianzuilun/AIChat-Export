@@ -1,3 +1,4 @@
+import {uiText, currentLanguage, onLanguageChange, initLanguage} from './lib/i18n.js';
 import {getPlatform} from './lib/platforms.js';
 import {createConverter,cleanElement,mergeHistory} from './lib/markdown.js';
 import {createYuanbaoReader} from './lib/yuanbao.js';
@@ -9,6 +10,7 @@ import {createChatgptReader} from './lib/chatgpt-api.js';
 
 if (!globalThis.__aiExportLocal) {
   globalThis.__aiExportLocal = true;
+  const ready = initLanguage({live: true});
   const converter = createConverter();
   let scanning = false;
   const query = (root,selector) => { try{return Array.from(root.querySelectorAll(selector));}catch{return [];} };
@@ -27,7 +29,7 @@ if (!globalThis.__aiExportLocal) {
   }
   async function scan(options={}) {
     const platform = getPlatform(location.href);
-    if(!platform) throw new Error('此页面不在支持列表中。请打开 AI 网站上的对话。');
+    if(!platform) throw new Error(uiText('unsupportedPage'));
     const {nodes,fallback} = candidates(platform);
     const messages=[];
     for(const node of nodes) {
@@ -55,13 +57,13 @@ if (!globalThis.__aiExportLocal) {
       }
     }
     const activeLink=document.querySelector('aside [aria-current="page"], nav [aria-current="page"], [data-conversation-id].active');
-    const title=(activeLink?.textContent || document.title || `${platform.name} 对话`).trim().replace(/\s*[-|·]\s*(ChatGPT|Claude|Gemini|DeepSeek|豆包|Kimi|千问).*$/i,'').slice(0,180);
+    const title=(activeLink?.textContent || document.title || uiText('platformConversation', platform.name)).trim().replace(/\s*[-|·]\s*(ChatGPT|Claude|Gemini|DeepSeek|豆包|Kimi|千问).*$/i,'').slice(0,180);
     const warnings=[];
-    if(fallback)warnings.push('页面结构与专用适配规则不同，使用通用读取。请核对消息顺序与内容。');
-    if(messages.some(m=>m.role==='unknown'))warnings.push('部分消息未能识别角色，已标为“消息”。');
-    if(platform.id==='chatgpt'&&document.querySelector('[data-dil-render-failed]'))warnings.push('ChatGPT 网页有回答无法加载，当前网页正文不完整。');
-    if(nodes.some(n=>n.querySelector('svg[id^="mermaid"], .mermaid svg') && !n.querySelector('[data-mermaid], code.language-mermaid')))warnings.push('部分流程图仅有渲染结果，页面没有提供可恢复的 Mermaid 源码。');
-    return {platform:platform.name,platformId:platform.id,title:title||`${platform.name} 对话`,url:location.href,exportedAt:new Date().toISOString(),messages,warnings,method:'dom'};
+    if(fallback)warnings.push(uiText('genericReader'));
+    if(messages.some(m=>m.role==='unknown'))warnings.push(uiText('unknownRoles'));
+    if(platform.id==='chatgpt'&&document.querySelector('[data-dil-render-failed]'))warnings.push(uiText('partialChatgpt'));
+    if(nodes.some(n=>n.querySelector('svg[id^="mermaid"], .mermaid svg') && !n.querySelector('[data-mermaid], code.language-mermaid')))warnings.push(uiText('missingMermaid'));
+    return {platform:platform.name,platformId:platform.id,title:title||uiText('platformConversation', platform.name),url:location.href,exportedAt:new Date().toISOString(),messages,warnings,method:'dom'};
   }
   function scrollRoot(node) {
     for(let parent=node?.parentElement;parent;parent=parent.parentElement) {
@@ -84,7 +86,7 @@ if (!globalThis.__aiExportLocal) {
     })};
   }
   async function collect(options={}) {
-    if(scanning)throw new Error('正在读取此页面，请稍候。');
+    if(scanning)throw new Error(uiText('scanBusy'));
     scanning=true;
     let root,oldScroll;
     try {
@@ -101,17 +103,17 @@ if (!globalThis.__aiExportLocal) {
           if(reader.available) {
             const api=await reader.read();
             if(api) {
-              if(document.querySelector('[data-dil-render-failed]'))api.warnings.push('网页回答无法显示，正文已改从当前会话数据读取。');
+              if(document.querySelector('[data-dil-render-failed]'))api.warnings.push(uiText('usedConversationData'));
               return withPageImages(api,options);
             }
           }
-        }catch{result.warnings.push('ChatGPT 会话数据读取失败，已保留网页中可读取的消息；内容可能不完整。');}
+        }catch{result.warnings.push(uiText('partialData'));}
       }
       if(!result.messages.length) {
         if(options.allowEmpty)return result;
-        throw new Error('没有读到对话。请先打开一条对话，等待回答加载，或刷新 AI 网页后重试。');
+        throw new Error(uiText('emptyConversation'));
       }
-      if(!options.loadHistory)return {...result,warnings:[...result.warnings,'读取了页面当前已加载的消息；如需更早的内容，请启用“滚动加载历史”。']};
+      if(!options.loadHistory)return {...result,warnings:[...result.warnings,uiText('loadedOnly')]};
       root=scrollRoot(candidates(getPlatform(location.href)).nodes[0]);
       oldScroll=root.scrollTop;
       root.scrollTop=root.scrollHeight;
@@ -129,7 +131,7 @@ if (!globalThis.__aiExportLocal) {
         if(root.scrollTop<=2&&unchanged)stable++;else stable=0;
         if(stable>=4){finished=true;break;}
       }
-      return {...result,messages:all,warnings:[...result.warnings,finished ? '已滚动到页面顶部。未展开的折叠内容、其他回答分支及网站未加载的数据仍可能不在导出中。' : '已达到滚动读取时限，历史可能不完整；请手动加载更早消息后重试。']};
+      return {...result,messages:all,warnings:[...result.warnings,finished ? uiText('reachedTop') : uiText('scrollTimeout')]};
     } finally {if(root&&oldScroll!==undefined)root.scrollTop=oldScroll;scanning=false;}
   }
   async function discoverSessions() {
@@ -166,7 +168,7 @@ if (!globalThis.__aiExportLocal) {
       (async()=>{
         const target=imageUrl(message.url,location.href);
         const displayed=Array.from(document.querySelectorAll('img')).find(image=>[image.currentSrc,image.src,image.getAttribute('data-original'),image.getAttribute('data-fullsize'),image.getAttribute('data-src')].some(value=>value&&imageUrl(value,location.href)===target));
-        if(!target||!displayed)throw new Error('来源网页未显示该图片。');
+        if(!target||!displayed)throw new Error(uiText('imageNotShown'));
         // Fetch first to preserve original bytes; canvas is a fallback for cached readable images.
         try {return await blobDataUrl(await boundedImageResponse(await fetch(target,{credentials:'include',signal:AbortSignal.timeout(10000)})));}
         catch(error) {
@@ -182,20 +184,27 @@ if (!globalThis.__aiExportLocal) {
     if(message?.type==='AI_EXPORT_SCAN') {collect(message.options).then(data=>respond({ok:true,data})).catch(error=>respond({ok:false,error:error.message}));return true;}
     if(message?.type==='AI_EXPORT_SESSIONS'){discoverSessions().then(result=>respond({ok:true,data:result.sessions,warnings:result.warnings})).catch(error=>respond({ok:false,error:error.message}));return true;}
     if(message?.type==='AI_EXPORT_SESSION'&&getPlatform(location.href)?.id==='yuanbao') {
-      createYuanbaoReader({url:location.href,documentObject:document}).read(message.session).then(data=>withPageImages(data,message.options)).then(data=>respond(data?{ok:true,data}:{ok:false,error:'元宝会话没有返回可导出的消息。'})).catch(error=>respond({ok:false,error:error.message}));return true;
+      createYuanbaoReader({url:location.href,documentObject:document}).read(message.session).then(data=>withPageImages(data,message.options)).then(data=>respond(data?{ok:true,data}:{ok:false,error:uiText('yuanbaoEmpty')})).catch(error=>respond({ok:false,error:error.message}));return true;
     }
     if(message?.type==='AI_EXPORT_SESSION'&&getPlatform(location.href)?.id==='deepseek') {
-      createDeepseekReader({url:location.href,storage:localStorage}).read(message.session,message.options).then(data=>withPageImages(data,message.options)).then(data=>respond(data?{ok:true,data}:{ok:false,error:'DeepSeek 会话 ID 无效。'})).catch(error=>respond({ok:false,error:error.message}));return true;
+      createDeepseekReader({url:location.href,storage:localStorage}).read(message.session,message.options).then(data=>withPageImages(data,message.options)).then(data=>respond(data?{ok:true,data}:{ok:false,error:uiText('invalidDeepseekId')})).catch(error=>respond({ok:false,error:error.message}));return true;
     }
-    if(message?.type==='AI_EXPORT_PING')respond({ok:true});
+    if(message?.type==='AI_EXPORT_PING'){ready.then(()=>respond({ok:true}));return true;}
   });
   if(getPlatform(location.href)) {
     const host=document.createElement('div');
     host.setAttribute('data-ai-export-ui','');
     host.style.cssText='position:fixed;bottom:24px;right:24px;z-index:2147483000;';
     const shadow=host.attachShadow({mode:'open'});
-    shadow.innerHTML='<style>button{font:600 13px "Microsoft YaHei",sans-serif;color:#154bd8;background:white;border:1px solid #b9cbf3;border-radius:10px;padding:10px 15px;cursor:pointer;box-shadow:0 3px 12px #154bd81a}button:hover{background:#edf3ff}button:focus-visible{outline:3px solid #799ff7}</style><button type="button" title="打开 AI 对话存档">导出对话</button>';
-    shadow.querySelector('button').addEventListener('click',()=>chrome.runtime.sendMessage({type:'OPEN_EXPORTER'}).catch(()=>{shadow.querySelector('button').textContent='请刷新页面后重试';}));
-    document.documentElement.append(host);
+    shadow.innerHTML='<style>button{font:600 13px "Microsoft YaHei",sans-serif;color:#154bd8;background:white;border:1px solid #b9cbf3;border-radius:10px;padding:10px 15px;cursor:pointer;box-shadow:0 3px 12px #154bd81a}button:hover{background:#edf3ff}button:focus-visible{outline:3px solid #799ff7}</style><button type="button"></button>';
+    const button=shadow.querySelector('button');
+    const updateButton=()=>{
+      button.lang=currentLanguage();
+      button.title=uiText('openArchive');
+      button.textContent=uiText('exportConversation');
+    };
+    ready.then(()=>{updateButton();document.documentElement.append(host);});
+    onLanguageChange(updateButton);
+    button.addEventListener('click',()=>chrome.runtime.sendMessage({type:'OPEN_EXPORTER'}).catch(()=>{shadow.querySelector('button').textContent=uiText('refreshPage');}));
   }
 }

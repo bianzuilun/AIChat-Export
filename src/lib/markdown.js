@@ -1,8 +1,9 @@
+import {uiText} from './i18n.js';
 import TurndownService from 'turndown';
 import {gfm} from 'turndown-plugin-gfm';
 import {imageUrl} from './images.js';
 
-export const labels = {user:'用户',assistant:'AI',system:'系统',unknown:'消息'};
+export const labels = {get user(){return uiText('user');},assistant:'AI',get system(){return uiText('system');},get unknown(){return uiText('message');}};
 export function safeUrl(value, base) {
   if(typeof value!=='string'||!value.trim()||/^(?:undefined|null|\[object Object\])$/i.test(value.trim()))return '';
   try {
@@ -17,8 +18,8 @@ export function createConverter() {
   service.use(gfm);
   service.addRule('conversationImage',{filter:'img',replacement:(_content,node)=>{
     const url=imageUrl(node.getAttribute('src'));
-    const alt=(node.getAttribute('alt')||'图片').replace(/[\\\[\]]/g,c=>'\\'+c);
-    return url?`![${alt}](<${url}>)`:`[图片：${alt}，页面未提供地址]`;
+    const alt=(node.getAttribute('alt')||uiText('image')).replace(/[\\\[\]]/g,c=>'\\'+c);
+    return url?`![${alt}](<${url}>)`:uiText('imageNoAddress', alt);
   }});
   service.addRule('imageAttachment',{filter:node=>node.nodeName==='A'&&!node.querySelector('img')&&/\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(node.textContent.trim()),replacement:(content,node)=>{
     const url=imageUrl(node.getAttribute('href'));
@@ -47,7 +48,7 @@ export function createConverter() {
     filter:node => node.nodeType===1 && !node.matches('pre, code') && (node.hasAttribute('data-mermaid') || node.matches('.mermaid')),
     replacement:(_content,node) => {
       const source = node.getAttribute('data-mermaid') || node.getAttribute('data-source') || (node.querySelector('svg') ? '' : node.textContent);
-      return source ? `\n\n\`\`\`mermaid\n${source.trim()}\n\`\`\`\n\n` : `\n\n[流程图：页面未提供 Mermaid 源码]\n\n`;
+      return source ? `\n\n\`\`\`mermaid\n${source.trim()}\n\`\`\`\n\n` : uiText('diagramNoSource');
     }
   });
   service.addRule('structuredTable',{
@@ -106,9 +107,9 @@ export function buildMarkdown(conversation, options={}) {
 }
 
 export function sanitizeFilename(value) {
-  let result = String(value||'AI 对话').normalize('NFC').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').replace(/[. ]+$/g,'').trim();
+  let result = String(value||uiText('aiTitle')).normalize('NFC').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').replace(/[. ]+$/g,'').trim();
   if (/^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\.|$)/i.test(result)) result = '_' + result;
-  return (result || 'AI 对话').slice(0,100);
+  return (result || uiText('aiTitle')).slice(0,100);
 }
 
 export function mergeHistory(older, newer) {

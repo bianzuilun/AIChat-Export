@@ -1,0 +1,8 @@
+{
+  "appName": {
+    "message": "Arquivo de conversas de IA"
+  },
+  "description": {
+    "message": "Exporte conversas de IA localmente para Markdown, Word, Excel, PDF, HTML, JSON, texto ou PNG."
+  }
+}

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "AI 对话存档",
+  "name": "__MSG_appName__",
   "version": "0.0.1",
-  "description": "免费、本地导出 AI 对话。支持 Markdown、Word、Excel、PDF、HTML、JSON、TXT 和长图。",
+  "description": "__MSG_description__",
   "minimum_chrome_version": "120",
   "permissions": [
     "activeTab",
@@ -19,7 +19,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "AI 对话存档",
+    "default_title": "__MSG_appName__",
     "default_icon": {
       "16": "icons/16.png",
       "48": "icons/48.png",
@@ -34,6 +34,7 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self' https: http: data: blob:; img-src 'self' data: blob:;"
   },
+  "default_locale": "en",
   "host_permissions": [
     "https://chatgpt.com/*",
     "https://*.chatgpt.com/*",

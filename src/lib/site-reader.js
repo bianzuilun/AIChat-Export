@@ -1,8 +1,9 @@
+import {uiText} from './i18n.js';
 // Project-owned transport. Credentials only travel to the selected website origin.
 export function websiteTransport(origin, fetcher, headers = {}) {
   return async function request(route, payload) {
     const target = new URL(route, origin);
-    if (target.origin !== origin) throw new Error('拒绝向其他网站发送会话请求。');
+    if (target.origin !== origin) throw new Error(uiText('foreignRequest'));
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const response = await fetcher(target.href, {
@@ -14,7 +15,7 @@ export function websiteTransport(origin, fetcher, headers = {}) {
         if ((response.status === 429 || response.status >= 500) && attempt < 2) {
           await new Promise(resolve => setTimeout(resolve, 500 * 2 ** attempt)); continue;
         }
-        if (!response.ok) throw new Error(`历史读取失败（HTTP ${response.status}），请确认网站登录状态。`);
+        if (!response.ok) throw new Error(uiText('historyHttpError', response.status));
         return await response.json();
       } catch (error) {
         if (attempt < 2 && (['TimeoutError','AbortError'].includes(error.name) || error instanceof TypeError)) {

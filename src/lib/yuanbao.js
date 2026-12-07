@@ -1,3 +1,4 @@
+import {uiText} from './i18n.js';
 import {safeUrl} from './markdown.js';
 import {websiteTransport, messageRole, archive, firstText} from './site-reader.js';
 import {imageUrl} from './images.js';
@@ -28,7 +29,7 @@ export function yuanbaoSession(record,agentId,origin) {
   const agent = firstText(record.agentId,record.agent_id,record.assistantId,agentId);
   const title = firstText(record.title,record.sessionTitle,record.name,record.conversationTitle,record.firstPrompt);
   if (!identifier(id) || !identifier(agent) || !title) return null;
-  return {id,agentId:agent,title:title.slice(0,180),url:new URL(`/chat/${encodeURIComponent(agent)}/${encodeURIComponent(id)}`,origin).href,platform:'腾讯元宝',platformId:'yuanbao'};
+  return {id,agentId:agent,title:title.slice(0,180),url:new URL(`/chat/${encodeURIComponent(agent)}/${encodeURIComponent(id)}`,origin).href,platform:uiText('yuanbao'),platformId:'yuanbao'};
 }
 export function yuanbaoDomSessions(dom,address) {
   const origin = new URL(address).origin, agent = yuanbaoAgent(dom,address), sessions = new Map();
@@ -71,7 +72,7 @@ export function yuanbaoMessage(record,baseUrl) {
       const raw=part.url??part.imageUrl??part.image?.url??part.fileUrl??part.src??(typeof part.msg==='string'?part.msg:part.msg?.url);
       const target = image?imageUrl(raw,baseUrl):safeUrl(raw,baseUrl);
       if (!target) continue;
-      const name = image ? '图片' : firstText(part.name,part.fileName) || '附件';
+      const name = image ? uiText('image') : firstText(part.name,part.fileName) || uiText('attachment');
       const label = name.replace(/[\\\[\]]/g,character => '\\'+character);
       output.push(`${image ? '!' : ''}[${label}](${target})`);
     }
@@ -84,7 +85,7 @@ export function createYuanbaoReader({url,documentObject,fetcher = fetch}) {
   async function call(operation,payload,agent = agentId) {
     const send = websiteTransport(origin,fetcher,{'x-requested-with':'XMLHttpRequest','x-source':'web','x-agentid':agent});
     const result = await send('/api/user/agent/conversation/'+operation,payload);
-    if (result.error || result.code != null && ![0,200].includes(Number(result.code))) throw new Error('元宝拒绝读取历史，请检查网站登录状态。');
+    if (result.error || result.code != null && ![0,200].includes(Number(result.code))) throw new Error(uiText('yuanbaoDenied'));
     return result;
   }
   async function paginate(load,extract,consume) {
@@ -94,14 +95,14 @@ export function createYuanbaoReader({url,documentObject,fetcher = fetch}) {
       const envelope = await load(offset), body = envelope.data ?? envelope, batch = extract(body);
       if (!batch.length) return;
       const signature = JSON.stringify(batch.map(row => row.id ?? row.conversationId ?? row.index ?? row));
-      if (fingerprints.has(signature)) throw new Error('元宝返回重复页面，读取提前停止；请核对完整性。');
+      if (fingerprints.has(signature)) throw new Error(uiText('yuanbaoRepeated'));
       fingerprints.add(signature); consume(batch,body); offset += batch.length;
       const more = body.hasMore ?? body.more ?? envelope.hasMore;
       const total = Number(body.total_count ?? body.total ?? body.pagination?.totalResults);
       if (more === false || Number.isFinite(total) && offset >= total) return;
       if (more !== true && batch.length < load.pageSize) return;
     }
-    throw new Error('元宝达到读取上限，请核对是否完整。');
+    throw new Error(uiText('yuanbaoLimit'));
   }
   async function list() {
     const found = new Map(yuanbaoDomSessions(documentObject,url).map(item => [item.id,item])), warnings = [];
@@ -126,8 +127,8 @@ export function createYuanbaoReader({url,documentObject,fetcher = fetch}) {
     });
     const ordered = [...records.values()].sort((left,right) => Number(left.index ?? 0)-Number(right.index ?? 0));
     const messages = ordered.map(row => yuanbaoMessage(row,origin)).filter(Boolean);
-    if (!messages.length) throw new Error('元宝未返回会话正文，不能将空文件标记为导出成功。');
-    const session = yuanbaoSession({id:chosen.id,agentId:chosen.agentId,title:title || '元宝对话'},chosen.agentId,origin);
+    if (!messages.length) throw new Error(uiText('yuanbaoNoBody'));
+    const session = yuanbaoSession({id:chosen.id,agentId:chosen.agentId,title:title || uiText('yuanbaoTitle')},chosen.agentId,origin);
     return archive(session,messages,'yuanbao-api');
   }
   return {list,read};

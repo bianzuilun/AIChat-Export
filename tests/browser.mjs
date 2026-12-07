@@ -41,6 +41,7 @@ await context.route('https://**/*',async route=>{
 });
 try {
   let worker=context.serviceWorkers()[0];if(!worker)worker=await context.waitForEvent('serviceworker');
+  await worker.evaluate(()=>chrome.storage.local.set({interfaceLanguage:'zh-CN'}));
   const extensionId=new URL(worker.url()).host;
   const source=await context.newPage();
   const summaries=[];
@@ -143,12 +144,13 @@ try {
   await page.locator('#select-ai').click();assert.equal(await page.locator('#message-count').textContent(),'1 / 2');
   await page.locator('#select-all').click();
   await page.locator('#include-thinking').check();
-  const thinkingRead=page.locator('#status').filter({hasText:'正在'}).waitFor().then(()=>page.locator('#status').waitFor({state:'hidden'}));
-  await page.locator('#refresh').click();await thinkingRead;
-  await page.locator('#view-markdown').click();assert((await page.locator('#markdown').textContent()).includes('已展开的思考内容'));
+  await page.locator('#refresh').click();
+  await page.waitForFunction(()=>document.querySelector('#markdown').textContent.includes('已展开的思考内容'));
+  await page.locator('#view-markdown').click();
   await page.locator('#load-history').check();
-  const historyRead=page.locator('#status').filter({hasText:'正在'}).waitFor({timeout:70000}).then(()=>page.locator('#status').waitFor({state:'hidden'}));
-  await page.locator('#refresh').click();await historyRead;
+  await page.locator('#refresh').click();
+  await page.locator('#warnings').filter({hasText:'已滚动到页面顶部'}).waitFor({timeout:70000});
+  await page.locator('#status').waitFor({state:'hidden'});
   await page.locator('#view-document').click();
   await page.locator('#format').selectOption('pdf');const pdfDownload=page.waitForEvent('download',{timeout:60000});await page.locator('#save').click();await (await pdfDownload).saveAs('artifacts/downloads/sample.pdf');
   assert.equal((await fs.readFile('artifacts/downloads/sample.pdf')).subarray(0,5).toString(),'%PDF-');

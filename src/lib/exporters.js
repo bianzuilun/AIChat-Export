@@ -1,3 +1,4 @@
+import {uiText, currentLanguage} from './i18n.js';
 import {buildMarkdown,labels,sanitizeFilename,escapeHtml} from './markdown.js';
 import {documentCss,renderConversation} from './render.js';
 import {zipSync,strToU8} from 'fflate';
@@ -8,7 +9,7 @@ export const formats=[
   {id:'md',label:'Markdown',extension:'md'}, {id:'docx',label:'Word',extension:'docx'},
   {id:'xlsx',label:'Excel',extension:'xlsx'}, {id:'pdf',label:'PDF',extension:'pdf'},
   {id:'html',label:'HTML',extension:'html'}, {id:'json',label:'JSON',extension:'json'},
-  {id:'txt',label:'TXT',extension:'txt'}, {id:'png',label:'长图',extension:'png'}
+  {id:'txt',label:'TXT',extension:'txt'}, {id:'png',get label(){return uiText('longImage');},extension:'png'}
 ];
 export function publicConversation(conversation,options={}) {
   const data={...conversation,messages:conversation.messages.map(({role,markdown})=>({role,content:markdown}))};
@@ -35,7 +36,7 @@ async function standaloneKatexCss() {
     css=css.split(`url(${url})`).join(`url(data:font/woff2;base64,${btoa(binary)})`);
   }));
   const licenseResponse=await fetch(chrome.runtime.getURL('katex/fonts/OFL.txt'));
-  if(!licenseResponse.ok)throw new Error('公式字体许可文件缺失，请重新安装插件。');
+  if(!licenseResponse.ok)throw new Error(uiText('fontLicenseMissing'));
   const license=await licenseResponse.text();
   fontCss='/* KaTeX embedded font copyright and license\n'+license.replace(/\*\//g,'* /')+'\n*/\n'+css;
   return fontCss;
@@ -48,7 +49,7 @@ export async function htmlDocument(conversation,options={}) {
     await waitForImages(holder);
     const html=holder.innerHTML;
     const mathCss=html.includes('katex') ? await standaloneKatexCss() : '';
-    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(conversation.title)}</title><style>${documentCss}${mathCss}</style></head><body><main class="document">${html}</main></body></html>`;
+    return `<!doctype html><html lang="${currentLanguage()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(conversation.title)}</title><style>${documentCss}${mathCss}</style></head><body><main class="document">${html}</main></body></html>`;
   }finally{holder.remove();}
 }
 
@@ -68,19 +69,19 @@ export function makeWorkbook(sheets) {
 }
 async function excel(conversation,options={}) {
   const {renderMarkdown}=await import('./render.js');
-  const rows=[['序号','角色','内容（Markdown）',...(options.metadata!==false?['来源','平台']:[])]];
-  const sheets=[{name:'对话',rows}];
+  const rows=[[uiText('numberColumn'),uiText('roleColumn'),uiText('markdownColumn'),...(options.metadata!==false?[uiText('sourceColumn'),uiText('platformColumn')]:[])]];
+  const sheets=[{name:uiText('conversation'),rows}];
   conversation.messages.forEach((m,index)=>{
     // Excel cells have a 32767 character limit. Split content instead of silently truncating it.
     for(let offset=0;offset<m.markdown.length;) {
       let end=Math.min(offset+30000,m.markdown.length);
       if(end<m.markdown.length&&/[\uD800-\uDBFF]/.test(m.markdown[end-1]))end--;
-      rows.push([`${index+1}${offset?'（续）':''}`,labels[m.role]||'消息',m.markdown.slice(offset,end),...(options.metadata!==false?[conversation.url,conversation.platform]:[])]);
+      rows.push([`${index+1}${offset?uiText('continued'):''}`,labels[m.role]||uiText('message'),m.markdown.slice(offset,end),...(options.metadata!==false?[conversation.url,conversation.platform]:[])]);
       offset=end;
     }
     const holder=document.createElement('div');holder.innerHTML=renderMarkdown(m.markdown);
     holder.querySelectorAll('table').forEach(table=>{
-      sheets.push({name:`表格 ${sheets.length}`,rows:Array.from(table.rows).map(row=>Array.from(row.cells).map(cell=>cell.textContent))});
+      sheets.push({name:uiText('tableNumber', sheets.length),rows:Array.from(table.rows).map(row=>Array.from(row.cells).map(cell=>cell.textContent))});
     });
   });
   return makeWorkbook(sheets);
@@ -94,9 +95,9 @@ async function word(conversation,options={}) {
     return tokens.flatMap(t=>{
       if(t.type==='image') {
         const asset=images.get(t.href);
-        if(!asset)return [new TextRun({text:`[图片未保存：${t.text||'图片'}]`})];
+        if(!asset)return [new TextRun({text:uiText('imageNotSaved', t.text||uiText('image'))})];
         const scale=Math.min(1,600/asset.width,700/asset.height);
-        return [new ImageRun({type:asset.mime==='image/jpeg'?'jpg':'png',data:asset.bytes,transformation:{width:Math.round(asset.width*scale),height:Math.round(asset.height*scale)},altText:{title:t.text||'图片',description:t.text||'图片',name:t.text||'图片'}})];
+        return [new ImageRun({type:asset.mime==='image/jpeg'?'jpg':'png',data:asset.bytes,transformation:{width:Math.round(asset.width*scale),height:Math.round(asset.height*scale)},altText:{title:t.text||uiText('image'),description:t.text||uiText('image'),name:t.text||uiText('image')}})];
       }
       if(t.type==='strong')return inline(t.tokens,{...style,bold:true});
       if(t.type==='em')return inline(t.tokens,{...style,italics:true});
@@ -124,10 +125,10 @@ async function word(conversation,options={}) {
   const children=[new Paragraph({text:conversation.title,heading:HeadingLevel.TITLE})];
   if(options.metadata!==false)children.push(new Paragraph({text:`${conversation.platform} / ${conversation.url} / ${conversation.exportedAt}`}));
   for(const [index,m] of conversation.messages.entries()) {
-    if(options.roles!==false)children.push(new Paragraph({text:`${index+1}. ${labels[m.role]||'消息'}`,heading:HeadingLevel.HEADING_2}));
+    if(options.roles!==false)children.push(new Paragraph({text:`${index+1}. ${labels[m.role]||uiText('message')}`,heading:HeadingLevel.HEADING_2}));
     children.push(...blocks(Lexer.lex(m.markdown)));
   }
-  return Packer.toBlob(new Document({creator:'AI 对话存档',title:conversation.title,styles:{default:{document:{run:{font:'Microsoft YaHei',size:22},paragraph:{spacing:{line:320}}}}},sections:[{children}]}));
+  return Packer.toBlob(new Document({creator:uiText('appName'),title:conversation.title,styles:{default:{document:{run:{font:'Microsoft YaHei',size:22},paragraph:{spacing:{line:320}}}}},sections:[{children}]}));
 }
 async function image(conversation,options) {
   const {default:html2canvas}=await import('html2canvas');
@@ -135,14 +136,14 @@ async function image(conversation,options) {
   try {
     await renderConversation(holder,conversation,options);await waitForImages(holder);
     const height=holder.scrollHeight;
-    if(height>16000)throw new Error('对话超过长图安全尺寸（16000 像素）。请减少所选消息，或改用 PDF / HTML。');
+    if(height>16000)throw new Error(uiText('imageTooTall'));
     const canvas=await html2canvas(holder,{scale:1.5,backgroundColor:'#ffffff',logging:false,useCORS:false,allowTaint:false});
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    if(!blob)throw new Error('浏览器未能生成长图，请减少所选消息。');return blob;
+    if(!blob)throw new Error(uiText('imageCreationFailed'));return blob;
   }finally{holder.remove();}
 }
 export async function exportFile(format,conversation,options={}) {
-  if(!conversation.messages.length)throw new Error('请至少选择一条消息。');
+  if(!conversation.messages.length)throw new Error(uiText('selectAtLeastOne'));
   const markdown=buildMarkdown(conversation,options);
   if(format==='md')return new Blob([markdown],{type:'text/markdown;charset=utf-8'});
   if(format==='json')return new Blob([JSON.stringify(publicConversation(conversation,options),null,2)],{type:'application/json;charset=utf-8'});
@@ -154,18 +155,18 @@ export async function exportFile(format,conversation,options={}) {
       const holder=document.createElement('div');holder.innerHTML=renderMarkdown(m.markdown);
       holder.querySelectorAll('a').forEach(node=>{
         const url=node.getAttribute('href'),alt=node.dataset.imageAlt;
-        const text=alt!==undefined?`[图片：${alt}]`:node.textContent;
-        const line=url?`${text}${text===url?'':` (${url})`}`:alt!==undefined?`[图片：${alt}，页面未提供可用链接]`:text;
+        const text=alt!==undefined?uiText('imageLabel', alt):node.textContent;
+        const line=url?`${text}${text===url?'':` (${url})`}`:alt!==undefined?uiText('imageNoLink', alt):text;
         node.replaceWith(document.createTextNode(alt!==undefined?`\n${line}\n`:line));
       });
       // Inline image data has no online address; do not fill TXT with base64 bytes.
-      holder.querySelectorAll('img').forEach(node=>node.replaceWith(document.createTextNode(`\n[图片：${node.getAttribute('alt')||'图片'}，内嵌图片，无在线链接]\n`)));
+      holder.querySelectorAll('img').forEach(node=>node.replaceWith(document.createTextNode(uiText('embeddedImage', node.getAttribute('alt')||uiText('image')))));
       holder.querySelectorAll('.katex').forEach(node=>node.replaceWith(document.createTextNode(node.querySelector('annotation')?.textContent||node.textContent)));
       holder.querySelectorAll('br').forEach(node=>node.replaceWith(document.createTextNode('\n')));
       holder.querySelectorAll('li').forEach(node=>node.prepend(document.createTextNode('- ')));
       holder.querySelectorAll('td,th').forEach(node=>node.append(document.createTextNode(' | ')));
       holder.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,tr,pre,blockquote').forEach(node=>node.append(document.createTextNode('\n')));
-      parts.push((options.roles!==false ? `${labels[m.role]||'消息'}\n`:'')+holder.textContent.trim());
+      parts.push((options.roles!==false ? `${labels[m.role]||uiText('message')}\n`:'')+holder.textContent.trim());
     }
     return new Blob([parts.join('\n\n')+'\n'],{type:'text/plain;charset=utf-8'});
   }
@@ -174,7 +175,7 @@ export async function exportFile(format,conversation,options={}) {
   if(format==='xlsx')return excel(conversation,options);
   if(format==='png')return image(conversation,options);
   if(format==='pdf'){const {pdfDocument}=await import('./pdf.js');return pdfDocument(conversation,options);}
-  throw new Error('不支持的导出格式。');
+  throw new Error(uiText('unsupportedFormat'));
 }
 export async function createDownload(format,conversation,options={}) {
   const prepared=['md','docx','html','pdf','png'].includes(format)?await prepareImages(conversation,options):{conversation,assets:[],failures:[]};
@@ -182,7 +183,7 @@ export async function createDownload(format,conversation,options={}) {
   if(format==='md'&&(prepared.assets.length||prepared.failures.length)) {
     const files={[`${title}.md`]:strToU8(buildMarkdown(prepared.localConversation,options))};
     for(const asset of prepared.assets)files[asset.filename]=asset.bytes;
-    if(prepared.failures.length)files['图片保存失败清单.json']=strToU8(JSON.stringify(prepared.failures,null,2));
+    if(prepared.failures.length)files[uiText('imageFailureFile')]=strToU8(JSON.stringify(prepared.failures,null,2));
     return {blob:new Blob([zipSync(files)],{type:'application/zip'}),filename:`${title}.zip`,imageFailures:prepared.failures,imageCount:prepared.assets.length};
   }
   return {blob:await exportFile(format,prepared.conversation,{...options,assets:prepared.assets}),filename:`${title}.${format}`,imageFailures:prepared.failures,imageCount:prepared.assets.length};
@@ -205,8 +206,8 @@ export async function zipConversations(conversations,format,options,onProgress,r
     }catch(error){failures.push({title:conversation.title,url:conversation.url,error:error.message});}
     onProgress?.(index+1,conversations.length);
   }
-  if(failures.length)files['导出失败清单.json']=strToU8(JSON.stringify(failures,null,2));
-  if(readFailures.length)files['会话读取失败清单.json']=strToU8(JSON.stringify(readFailures,null,2));
-  if(imageFailures.length)files['图片保存失败清单.json']=strToU8(JSON.stringify(imageFailures,null,2));
+  if(failures.length)files[uiText('exportFailureFile')]=strToU8(JSON.stringify(failures,null,2));
+  if(readFailures.length)files[uiText('readFailureFile')]=strToU8(JSON.stringify(readFailures,null,2));
+  if(imageFailures.length)files[uiText('imageFailureFile')]=strToU8(JSON.stringify(imageFailures,null,2));
   return {blob:new Blob([zipSync(files)],{type:'application/zip'}),failures,imageFailures};
 }

@@ -1,0 +1,8 @@
+{
+  "appName": {
+    "message": "AI 会話アーカイブ"
+  },
+  "description": {
+    "message": "AI の会話を Markdown、Word、Excel、PDF、HTML、JSON、テキスト、画像としてローカルに保存します。"
+  }
+}

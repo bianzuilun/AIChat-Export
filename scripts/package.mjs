@@ -1,3 +1,4 @@
+import {releaseDocuments} from './release-documents.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {zipSync} from 'fflate';
@@ -11,7 +12,7 @@ async function addTree(dir,prefix) {
   }
 }
 await addTree('chrome-extension','AI-对话存档');
-files['安装说明.md']=new Uint8Array(await fs.readFile('INSTALL.md'));
+Object.assign(files,await releaseDocuments());
 const bytes=zipSync(files,{level:6});
 const manifest=JSON.parse(await fs.readFile('chrome-extension/manifest.json','utf8'));
 const filename=`AI-对话存档-Chrome-v${manifest.version}.zip`;

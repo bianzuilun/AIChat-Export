@@ -31,6 +31,7 @@ await context.route('https://**/*',async route=>{
 });
 try {
   const worker=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker'),id=new URL(worker.url()).host;
+  await worker.evaluate(()=>chrome.storage.local.set({interfaceLanguage:'zh-CN'}));
   const source=await context.newPage();await source.goto('https://chatgpt.com/c/photos-one');await source.locator('[data-ai-export-ui]').waitFor();
   const tabId=await worker.evaluate(async()=> (await chrome.tabs.query({url:'https://chatgpt.com/c/photos-one'}))[0].id);
   const page=await context.newPage();

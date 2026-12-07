@@ -1,10 +1,10 @@
 # 安装与 CRX 限制
 
-本目录版本为 0.0.1,插件名称为“AI 对话存档”。支持图片实际保存、批量 PDF，导出角色名称使用“用户”和“AI”。
+本目录版本为 0.0.1。默认跟随浏览器界面语言，也可点击扩展图标，在「界面语言」中选择语言。切换语言后，重新打开已有的导出工作区。英文安装与使用说明见 [README_EN.md](README_EN.md)。
 
 ## 普通 Windows Chrome
 
-1. 解压 ai-export-v1.2.6.zip。
+1. 解压 ai-export-v0.0.1.zip。
 2. 打开 chrome://extensions，启用开发者模式。
 3. 点击“加载已解压的扩展程序”，选择直接包含 manifest.json 的 AI-对话存档 文件夹。
 4. 刷新 AI 网页后使用，避免同时启用两个版本造成重复入口。更新已有版本时，覆盖原先加载的扩展目录，在扩展管理页点击重新加载，再刷新 AI 网页并重新打开导出工作区；已打开的旧工作区需要关闭重开。
@@ -27,18 +27,6 @@ Chrome 官方说明：Windows/macOS 的自行托管安装需要受管环境的�
 
 https://developer.chrome.com/docs/extensions/how-to/distribute
 
-## CRX 文件与源码可见性
-
-dist 中提供 ai-export-v0.0.1.crx、ai-export-v0.0.1.zip 和 ai-export-source-v0.0.1.zip。本目录已经按用户要求由新版覆盖；历史版本保留在 Git 历史中。
-
-CRX 是签名的安装包，可以被解包。分发包仅包含压缩脚本、界面和依赖资源，不含 src、测试、源码映射或私钥；压缩不是加密，不能保证代码不可读。CRX 未经 Chrome Web Store 签名，也未验证在普通 Windows Chrome 中可拖入启用。
-
-private-keys/ai-export.pem 是本地签名私钥，只由你保存；不得上传 GitHub 或混入 ZIP/CRX。后续相同扩展 ID 的更新需要保留对应密钥。
-
 ## 字体
 
-界面及 Word 中的微软雅黑、Segoe UI、Consolas 等只按名称调用用户设备的字体，不随插件复制或分发微软字体文件。公式用的 KaTeX 字体按 SIL OFL 1.1 随包分发，完整版权及许可位于 katex/fonts/OFL.txt，并写入第三方许可汇总；含公式的离线 HTML 也内嵌此声明。详见 FONT_LICENSES.md。
-
-## 验证边界
-
-自动化测试使用模拟网站响应与网页，不代表 22 个网站的真实登录状态均已验证。25 项单元测试、22 平台模拟网页、10 类豆包角色结构，以及 TXT 完整链接、跨域/Blob/离线图片、Word 媒体与批量 PDF 均有测试。DeepSeek 专项模拟 ty=r 返回 400、ty=p 返回图片，覆盖图片响应字节保存、签名刷新、文件编号查询、未打开会话批量图片、缩略图去重、签名缺失/403 与文件主机不接收网站 Bearer Token。另外直接核对了用户提供的一个真实签名链接：p 返回 200/image/webp，r 返回 400；未把用户的签名或照片写入源码、测试和分发包。请在实际网站复测角色、历史列表和图片完整性。代码来源及重写边界见 PROVENANCE.md。
+界面及 Word 中的微软雅黑、Segoe UI、Consolas 等只按名称调用用户设备的字体，不随插件复制或分发微软字体文件。公式用的 KaTeX 字体按 SIL OFL 1.1 随包分发，完整版权及许可位于 katex/fonts/OFL.txt，并写入第三方许可汇总；含公式的离线 HTML 也内嵌此声明。

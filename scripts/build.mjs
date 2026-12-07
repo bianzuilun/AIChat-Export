@@ -14,6 +14,7 @@ manifest.content_scripts = [{matches:hostPatterns, js:['content.js'], run_at:'do
 await fs.writeFile(path.join(out,'manifest.json'), JSON.stringify(manifest,null,2));
 await build({entryPoints:['src/background.js','src/popup.js','src/workspace.js'],outdir:out,bundle:true,format:'esm',splitting:true,minify:true,chunkNames:'chunks/[name]-[hash]',target:'chrome120',legalComments:'linked',loader:{'.woff2':'file','.woff':'file','.ttf':'file'}});
 await build({entryPoints:['src/content.js'],outfile:path.join(out,'content.js'),bundle:true,format:'iife',minify:true,target:'chrome120',legalComments:'linked'});
+await fs.cp('src/_locales',path.join(out,'_locales'),{recursive:true});
 for (const name of ['popup.html','workspace.html','styles.css']) await fs.copyFile(`src/${name}`,path.join(out,name));
 await fs.mkdir(path.join(out,'katex'), {recursive:true});
 await fs.cp('node_modules/katex/dist/fonts',path.join(out,'katex/fonts'),{recursive:true});
@@ -40,5 +41,5 @@ for(const entry of await fs.readdir('node_modules/.pnpm',{withFileTypes:true})) 
   }
 }
 notices.push('KaTeX font files (SIL OFL 1.1; separate from the MIT-licensed JavaScript)\n'+fontLicense);
-await fs.writeFile(path.join(out,'THIRD_PARTY_NOTICES.txt'),[...new Set(notices)].join('\n\n────────────────────────\n\n'));
+await fs.writeFile(path.join(out,'THIRD_PARTY_NOTICES.txt'),[...new Set(notices)].join('\n\n────────────────────────\n\n').replaceAll('\r\n','\n'));
 console.log(`Built ${manifest.name}: ${out}`);

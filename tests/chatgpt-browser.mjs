@@ -49,6 +49,7 @@ await context.route('https://**/*',route=>{
 });
 try {
   const worker=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker');
+  await worker.evaluate(()=>chrome.storage.local.set({interfaceLanguage:'zh-CN'}));
   const extensionId=new URL(worker.url()).host,source=await context.newPage();
   const scan=async(options={})=>worker.evaluate(async({url,options})=>chrome.tabs.sendMessage((await chrome.tabs.query({url}))[0].id,{type:'AI_EXPORT_SCAN',options}),{url:source.url(),options});
   for(const [index,entry] of scenarios.entries()) {
@@ -80,8 +81,8 @@ try {
     assert(text.includes('用户')&&text.includes('AI')&&text.includes('用户问题')&&text.includes('回答第一部分')&&text.includes('回答第二部分'),format+' contains both roles and full answer');
   }
   await page.locator('#load-history').check();
-  const historyRead=page.locator('#status').filter({hasText:'正在'}).waitFor({timeout:70000}).then(()=>page.locator('#status').waitFor({state:'hidden'}));
-  await page.locator('#refresh').click();await historyRead;
+  await page.locator('#refresh').click();
+  await page.locator('#refresh:enabled').waitFor({timeout:70000});
   assert.equal(await page.locator('#message-count').textContent(),'2 / 2');
   const included=await scan({includeThinking:true});assert(included.data.messages[1].markdown.includes('不应默认导出的思考'));
   apiMode='ok';scenario={html:`<div data-content-search-turn-key="exchange">${currentUser('u1',`用户问题<img src="${uploadImage}" alt="上传照片">`)}${currentAI('a1','<div data-dil-render-failed role="alert">无法加载此回复</div>')}</div>`};

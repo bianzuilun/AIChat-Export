@@ -1,10 +1,11 @@
+import {uiText} from './i18n.js';
 import {PDFDocument,PageSizes,StandardFonts,rgb} from 'pdf-lib';
 import html2canvas from 'html2canvas';
 import {renderConversation} from './render.js';
 
 export async function waitForImages(container) {
   await Promise.all(Array.from(container.querySelectorAll('img')).map(async image=>{
-    try {await image.decode();}catch{throw new Error('已下载的图片无法渲染，请重新读取后导出。');}
+    try {await image.decode();}catch{throw new Error(uiText('imageRenderFailed'));}
   }));
   await document.fonts.ready;
 }
@@ -31,7 +32,7 @@ function pageEnds(holder,height) {
       if(next>=end)break;end=next;
     }
     ends.push({offset,height:end-offset});offset=end;
-    if(ends.length>300)throw new Error('PDF 超过 300 页，请分段导出。');
+    if(ends.length>300)throw new Error(uiText('pdfTooLong'));
   }
   return ends;
 }
@@ -42,7 +43,7 @@ export async function pdfDocument(conversation,options={}) {
   const style=document.createElement('style');style.textContent='.pdf-export img{max-height:900px;object-fit:contain}.pdf-export pre{overflow:visible}.pdf-export .katex-display{overflow:visible}';document.head.append(style);
   try {
     await renderConversation(holder,conversation,options);await waitForImages(holder);
-    const pdf=await PDFDocument.create();pdf.setTitle(conversation.title);pdf.setCreator('AI 对话存档');
+    const pdf=await PDFDocument.create();pdf.setTitle(conversation.title);pdf.setCreator(uiText('appName'));
     const font=await pdf.embedFont(StandardFonts.Helvetica),[pageWidth,pageHeight]=PageSizes.A4;
     const margin=32,contentWidth=pageWidth-2*margin,scale=contentWidth/794;
     const slices=pageEnds(holder,Math.floor((pageHeight-2*margin-18)/scale));

@@ -33,19 +33,27 @@ An open-source Chrome and Edge extension for saving conversations from AI websit
 
 To update, replace the files in the loaded extension folder, click **Reload** on the extensions page, refresh the AI website, and reopen the export window.
 
+The reissued v0.0.1 CRX has a new signing key and extension ID. If you installed the earlier CRX, install the new copy and disable the old extension to avoid duplicate buttons.
+
 ## Usage
+
+### Interface language
+
+The extension follows the display language of Chrome or Edge by default. When the browser follows your operating system, the extension follows it too. Available languages are English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German, Spanish, and Brazilian Portuguese. Other browser languages fall back to English.
+
+Click the extension icon in the browser toolbar and choose an **Interface language**, or choose **Use browser language** to switch back to automatic selection. Your choice is saved in the current browser profile. The button on AI pages updates immediately. Reopen an existing export workspace to apply the change there. Role headings in previews and exports use the selected language. Conversation text stays in its original language.
 
 ### Export the current conversation
 
 1. Open a conversation on a supported AI website and wait for its messages to finish loading.
-2. Click **导出对话** in the lower-right corner of the page, or click the extension icon in the browser toolbar.
+2. Click **Export conversation** in the lower-right corner of the page, or click the extension icon in the browser toolbar.
 3. Select the messages and output format, review the preview, and save the file.
 
-Enable **滚动加载历史** and read the page again when you need older messages. Expand collapsed content on the website first. If the browser asks for permission to access an image domain, allow it to continue saving the images.
+Enable **Load older messages** and choose **Read again** when you need older messages. Expand collapsed content on the website first. If the browser asks for permission to access an image domain, allow it to continue saving the images.
 
 ### Export multiple conversations
 
-Open the batch export view, select the conversations and format, then choose **保存 ZIP**. DeepSeek and Tencent Yuanbao history can be read directly. On other websites, open the history sidebar and load the conversations you want to export first.
+Choose **Batch export**, select the conversations and format, then choose **Save ZIP**. DeepSeek and Tencent Yuanbao history can be read directly. On other websites, open the history sidebar and load the conversations you want to export first.
 
 ### View exported images
 
